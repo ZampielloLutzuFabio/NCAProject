@@ -1,0 +1,18 @@
+{
+  "source": "data/processed/test_set.jsonl",
+  "seed": 42,
+  "selection": "random sample proportional to benchmark dataset only; labels were not used",
+  "calibration_examples": 1024,
+  "evaluation_examples": 4617,
+  "calibration_by_dataset": {
+    "CoderEval": 275,
+    "humaneval-java": 295,
+    "mbpp-java": 454
+  },
+  "evaluation_by_dataset": {
+    "mbpp-java": 2047,
+    "CoderEval": 1240,
+    "humaneval-java": 1330
+  },
+  "quantizer_input": "calibration_prompts.txt contains prompt text only; reference labels are excluded"
+}

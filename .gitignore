@@ -1,0 +1,9 @@
+
+# Local Python environment and model-run outputs
+.venv/
+results/
+models/
+tools/llama.cpp/
+artifacts/
+
+tools/llama.cpp-src/
