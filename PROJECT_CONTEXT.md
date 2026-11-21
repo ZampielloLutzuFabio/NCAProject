@@ -63,6 +63,20 @@ Complete the following for the midway report:
 4. Verify the quantization methods for the planned configurations.
 5. Run an initial experiment.
 
+## Evaluation and analysis guidance from Lecture 8
+
+The user supplied `Lecture 8 - Evaluation-and-analysis (1).pdf` (the slides identify it as Lecture 07, “Evaluating LLMs for Software Engineering Tasks”). Apply the lecture's binary-outcome guidance to this judge-accuracy task:
+
+- Define each model/task outcome as binary correctness: 1 only when the accepted 0/1 judgment matches the reference label; 0 for a wrong judgment or invalid-format response. Report parse errors separately as well, so strict-format failures remain visible.
+- Compare configurations on the same task IDs. Tasks are the paired experimental units; do not treat model outputs on the same task as independent observations.
+- Report overall accuracy and results by benchmark dataset, along with class counts and confusion matrices. For one deterministic output per task (`temperature=0`), use task-paired comparisons and uncertainty estimates, rather than pretending there are repeated generations.
+- If adding stochastic repeated generations, keep the task set fixed, use independent run seeds, report mean and SD across repetitions, and use a task-clustered GEE or logistic mixed-effects model to account for repeated observations of each task. The lecture's example uses 10 repetitions; feasibility should be measured before committing to that many full-set runs.
+- Manually audit a sample of judge decisions and all/representative invalid-format outputs. This checks whether prompt behavior and reference labels support the automated interpretation; it does not change the pre-registered strict 0/1 scoring rule.
+
+The current GGUF runner uses greedy decoding (`temperature=0`) and paired held-out examples. Its summaries include per-dataset class counts, parse rate, and accuracy. The existing GGUF summaries have been backfilled with these breakdowns. The initial 30-example smoke comparisons are exploratory; run the full held-out split before drawing conclusions.
+
+The GGUF evaluation runner now constrains decoding with the model-independent GBNF grammar `root ::= "0" | "1"` for every configuration. This enforces the required answer format rather than allowing Mistral to spend its response explaining its judgment. Keep strict parsing and raw-response retention as checks. Results from this constrained protocol must be labeled separately from the earlier unconstrained inference runs; rerun the same pilot across all configurations before comparing their accuracies.
+
 ## Final deadline — 16 December 2026
 
 Complete evaluations for all model configurations, compare accuracy results, analyze prediction disagreements, discuss limitations and threats to validity, and write the final report.

@@ -129,6 +129,7 @@ def main() -> None:
             "top_p": 0.8,
             "max_tokens": args.max_tokens,
         },
+        "answer_scoring": "Trim outer whitespace; accept only a full response of exactly 0 or 1. Explanations and all other text are parse errors.",
         "results": {
             "parsed": len(parsed),
             "parse_errors": len(results) - len(parsed),

@@ -9,7 +9,7 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -21,6 +21,7 @@ MODELS = {
     "qwen3_f16": Path("artifacts/gguf/f16/Qwen3-8B-f16.gguf"),
     "mistral_f16": Path("artifacts/gguf/f16/Mistral-7B-Instruct-v0.3-f16.gguf"),
 }
+LABEL_GRAMMAR = 'root ::= "0" | "1"'
 
 
 def request_json(url: str, body: dict | None = None, timeout: int = 10) -> dict:
@@ -31,6 +32,7 @@ def request_json(url: str, body: dict | None = None, timeout: int = 10) -> dict:
 
 
 def parse_label(text: str) -> int | None:
+    """Accept only a complete binary response; never extract a label from prose."""
     match = re.fullmatch(r"\s*([01])\s*", text)
     return int(match.group(1)) if match else None
 
@@ -41,8 +43,11 @@ def main() -> None:
                         help="Model aliases; default runs all four quantized builds")
     parser.add_argument("--include-f16", action="store_true",
                         help="Include both FP16 builds (high memory use; may not fit this Mac)")
-    parser.add_argument("--limit", type=int, default=30,
-                        help="Random held-out examples per model; use 0 for all (default: 30)")
+    sample_group = parser.add_mutually_exclusive_group()
+    sample_group.add_argument("--limit", type=int, default=None,
+                              help="Random held-out examples total; use 0 for all (default: 30)")
+    sample_group.add_argument("--per-stratum", type=int,
+                              help="Examples from each dataset x reference-label group, e.g. 2")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--max-tokens", type=int, default=32)
     parser.add_argument("--ctx-size", type=int, default=4096)
@@ -53,16 +58,36 @@ def main() -> None:
     parser.add_argument("--server", type=Path, default=Path("/opt/homebrew/opt/llama.cpp/bin/llama-server"))
     args = parser.parse_args()
     aliases = args.models + (["qwen3_f16", "mistral_f16"] if args.include_f16 else [])
-    if args.limit < 0:
+    limit = 30 if args.limit is None and args.per_stratum is None else args.limit
+    if limit is not None and limit < 0:
         parser.error("--limit must be 0 or greater")
+    if args.per_stratum is not None and args.per_stratum < 1:
+        parser.error("--per-stratum must be at least 1")
     if not args.server.exists():
         parser.error(f"llama-server not found: {args.server}; install llama.cpp or pass --server")
 
     rows = [json.loads(line) for line in args.input.read_text().splitlines() if line.strip()]
     eval_ids = set(json.loads(args.split.read_text())["ids"])
     rows = [r for r in rows if r["id"] in eval_ids]
-    if args.limit:
-        rows = random.Random(args.seed).sample(rows, min(args.limit, len(rows)))
+    heldout_rows = rows
+    heldout_stratum_counts = Counter((r["dataset"], int(r["label"])) for r in heldout_rows)
+    if args.per_stratum is not None:
+        groups = defaultdict(list)
+        for row in rows:
+            groups[(row["dataset"], int(row["label"]))].append(row)
+        rng = random.Random(args.seed)
+        selected = []
+        for key in sorted(groups):
+            if len(groups[key]) < args.per_stratum:
+                parser.error(f"Not enough held-out examples in {key}: {len(groups[key])}")
+            selected.extend(rng.sample(groups[key], args.per_stratum))
+        rows = selected
+        selection_description = f"seeded random sample of {args.per_stratum} per dataset x gold-label stratum"
+    elif limit:
+        rows = random.Random(args.seed).sample(rows, min(limit, len(rows)))
+        selection_description = "seeded random sample from held-out IDs"
+    else:
+        selection_description = "all held-out IDs"
     if not rows:
         parser.error("No held-out rows selected; check the input and split files")
 
@@ -101,6 +126,7 @@ def main() -> None:
                     "max_tokens": args.max_tokens,
                     "seed": args.seed,
                     "chat_template_kwargs": {"enable_thinking": False},
+                    "grammar": LABEL_GRAMMAR,
                 }
                 response = request_json(base + "/v1/chat/completions", body, timeout=600)
                 raw = response["choices"][0]["message"].get("content", "")
@@ -115,15 +141,47 @@ def main() -> None:
             out.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in results))
             parsed = [x for x in results if x["predicted_label"] is not None]
             confusion = Counter((x["gold_label"], x["predicted_label"]) for x in parsed)
+            by_stratum = defaultdict(list)
+            for item in results:
+                by_stratum[(item["dataset"], int(item["gold_label"]))].append(item)
+            weighted_correct = 0.0
+            for stratum, population_n in heldout_stratum_counts.items():
+                sample = by_stratum[stratum]
+                weighted_correct += population_n * sum(x["correct"] is True for x in sample) / len(sample)
+            by_dataset = defaultdict(list)
+            for item in results:
+                by_dataset[item["dataset"]].append(item)
+            dataset_metrics = {}
+            for dataset, items in sorted(by_dataset.items()):
+                valid = [x for x in items if x["predicted_label"] is not None]
+                dataset_metrics[dataset] = {
+                    "examples": len(items),
+                    "gold_0": sum(x["gold_label"] == 0 for x in items),
+                    "gold_1": sum(x["gold_label"] == 1 for x in items),
+                    "parsed": len(valid),
+                    "parse_errors": len(items) - len(valid),
+                    "correct": sum(x["correct"] is True for x in items),
+                    "accuracy_over_all": sum(x["correct"] is True for x in items) / len(items),
+                    "accuracy_over_parsed": (
+                        sum(x["correct"] is True for x in valid) / len(valid) if valid else None
+                    ),
+                }
             summary = {
                 "created_at_utc": datetime.now(timezone.utc).isoformat(), "model": alias,
-                "model_file": str(model), "selection": "fixed held-out IDs; seeded random sample" if args.limit else "all held-out IDs",
+                "model_file": str(model), "selection": selection_description,
+                "selection_details": {"examples": len(rows), "seed": args.seed,
+                                      "per_stratum": args.per_stratum},
                 "seed": args.seed, "examples": len(rows), "parsed": len(parsed),
                 "parse_errors": len(results) - len(parsed),
+                "answer_scoring": "trim outer whitespace; accept only a full response of exactly 0 or 1; all other responses are parse errors",
                 "accuracy_over_all": sum(x["correct"] is True for x in results) / len(results),
                 "accuracy_over_parsed": sum(x["correct"] is True for x in parsed) / len(parsed) if parsed else None,
+                "accuracy_weighted_to_heldout_dataset_and_label_distribution": weighted_correct / len(heldout_rows),
+                "heldout_population_examples": len(heldout_rows),
                 "confusion_gold_rows_predicted_columns": {f"gold_{g}_pred_{p}": confusion[(g, p)] for g in (0, 1) for p in (0, 1)},
+                "by_dataset": dataset_metrics,
                 "temperature": 0, "max_tokens": args.max_tokens,
+                "output_constraint": LABEL_GRAMMAR,
                 "elapsed_seconds": round(time.monotonic() - start, 2), "predictions_file": str(out),
             }
             out.with_suffix(".summary.json").write_text(json.dumps(summary, indent=2) + "\n")
