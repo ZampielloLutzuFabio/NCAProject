@@ -28,12 +28,10 @@ This is a controlled empirical experiment on whether model quantization changes 
 - Regenerate the processed file with `python3 scripts/prepare_test_set.py`. Summary counts and format notes are in `data/processed/test_set_summary.json`.
 - The source's per-example `instruction` field is retained as provenance, while `prompt` is generated consistently for this experiment.
 
-## First local model run
+## Historical local smoke test
 
-- The development machine is an Apple M3 Pro MacBook Pro with 18 GB unified memory. The full BF16 weights are too large to fit comfortably, so the initial local smoke test uses `mlx-community/Qwen3-8B-4bit`, converted from `Qwen/Qwen3-8B`.
-- This 4-bit run checks the pipeline only; it is not the proposal's FP16 baseline and should not be reported as that condition.
-- `scripts/run_qwen3_first_test.py` samples five examples for each benchmark x reference-label group (30 total, seed 42), asks for a binary response with Qwen3 thinking disabled, and writes per-example responses plus an accuracy/parse summary under ignored `results/`.
-- Setup and launch commands are in `README.md`; dependencies are listed in `requirements-mlx.txt`.
+- An early exploratory run used `mlx-community/Qwen3-8B-4bit` on 30 stratified examples (five per benchmark x reference-label group, seed 42), with Qwen3 thinking disabled.
+- It achieved 83.3% accuracy with no parse errors. The prediction and summary files remain under ignored `results/` for historical reference; this MLX run is not an FP16 baseline and is not part of the active llama.cpp comparison.
 
 ## Quantization procedure to use
 

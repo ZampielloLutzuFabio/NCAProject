@@ -2,17 +2,9 @@
 
 Project repository for Neural Code Analysis.
 
-## First local model smoke test
+## Historical MLX smoke test
 
-The first run uses Qwen3-8B's MLX 4-bit conversion on Apple Silicon and evaluates a stratified 30-example sample (five per benchmark and reference label). This is a pipeline smoke test, not the FP16 baseline in the proposal.
-
-```sh
-uv venv .venv
-uv pip install --python .venv/bin/python -r requirements-mlx.txt
-.venv/bin/python scripts/run_qwen3_first_test.py
-```
-
-Predictions and a summary are written under `results/` (ignored by Git). Use `--per-stratum N` to change the sample size; `--per-stratum 1` runs six examples.
+An early Qwen3-8B MLX 4-bit smoke test evaluated 30 stratified examples and achieved 83.3% accuracy. It is retained under `results/` for historical reference, but is not part of the llama.cpp comparison or the active evaluation workflow.
 
 ## Shared llama.cpp quantization run
 
