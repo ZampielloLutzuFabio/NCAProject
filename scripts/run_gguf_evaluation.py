@@ -1,5 +1,22 @@
 #!/usr/bin/env python3
-"""Evaluate the local llama.cpp GGUF builds on the held-out benchmark split."""
+"""Run paired binary-judgment inference with local llama.cpp GGUF models.
+
+The script loads the held-out IDs, optionally draws one seeded random sample
+(either a fixed total or a fixed count per dataset x gold-label stratum), then
+runs each selected model sequentially through a local ``llama-server``. Every
+model receives the same examples and prompt. Generation is greedy and uses a
+GBNF grammar that restricts responses to ``0`` or ``1``. Raw outputs are
+retained in JSONL, while summaries report strict accuracy, parse errors,
+confusion counts, per-dataset metrics, and accuracy weighted to the complete
+held-out dataset/label distribution.
+
+By default it evaluates the four quantized variants on 30 examples. Add
+``--include-f16`` for the two FP16 baselines, ``--per-stratum N`` for a balanced
+sample, or ``--limit 0`` for the full held-out split. Outputs are written to
+``results/gguf`` unless ``--output-dir`` is specified. See ``--help`` for all
+options. Inference uses CPU only (zero GPU layers), six threads by default,
+and the server executable supplied through ``--server``.
+"""
 
 import argparse
 import json
@@ -25,6 +42,7 @@ LABEL_GRAMMAR = 'root ::= "0" | "1"'
 
 
 def request_json(url: str, body: dict | None = None, timeout: int = 10) -> dict:
+    """Send a JSON HTTP request to llama-server and decode its JSON response."""
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as response:
@@ -38,6 +56,7 @@ def parse_label(text: str) -> int | None:
 
 
 def main() -> None:
+    """Select held-out rows, run each server/model, and save predictions/metrics."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--models", nargs="+", choices=MODELS, default=list(MODELS)[:4],
                         help="Model aliases; default runs all four quantized builds")
@@ -66,6 +85,9 @@ def main() -> None:
     if not args.server.exists():
         parser.error(f"llama-server not found: {args.server}; install llama.cpp or pass --server")
 
+    # Select the shared held-out sample once, before looping over models, so
+    # every configuration is compared on identical task IDs.
+    # Load the canonical examples and restrict inference to the saved held-out IDs.
     rows = [json.loads(line) for line in args.input.read_text().splitlines() if line.strip()]
     eval_ids = set(json.loads(args.split.read_text())["ids"])
     rows = [r for r in rows if r["id"] in eval_ids]
@@ -93,6 +115,7 @@ def main() -> None:
 
     base = f"http://127.0.0.1:{args.port}"
     args.output_dir.mkdir(parents=True, exist_ok=True)
+    # Start one model at a time to avoid overlapping model memory on the laptop.
     for alias in aliases:
         model = MODELS[alias]
         if not model.exists():
@@ -104,6 +127,7 @@ def main() -> None:
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         try:
+            # Wait for the model to load and the local HTTP service to become healthy.
             for _ in range(900):
                 if server.poll() is not None:
                     raise RuntimeError(f"llama-server exited while loading {alias} (code {server.returncode})")
@@ -117,7 +141,9 @@ def main() -> None:
 
             start = time.monotonic()
             results = []
+            # Score every row with the same deterministic decoding and binary grammar.
             for i, row in enumerate(rows, 1):
+                # Keep decoding and the binary-only output grammar fixed per model.
                 body = {
                     "model": alias,
                     "messages": [{"role": "user", "content": row["prompt"]}],
@@ -137,6 +163,7 @@ def main() -> None:
                                 "model": alias, "model_file": str(model), "seed": args.seed})
                 print(f"[{alias} {i}/{len(rows)}] {row['id']}: {raw!r} -> {pred}", flush=True)
 
+            # Save raw responses first; summaries can be recomputed from these records.
             out = args.output_dir / f"{alias}.jsonl"
             out.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in results))
             parsed = [x for x in results if x["predicted_label"] is not None]
@@ -145,6 +172,8 @@ def main() -> None:
             for item in results:
                 by_stratum[(item["dataset"], int(item["gold_label"]))].append(item)
             weighted_correct = 0.0
+            # Reweight the balanced pilot's per-stratum accuracies to the actual
+            # held-out population proportions for an overall accuracy estimate.
             for stratum, population_n in heldout_stratum_counts.items():
                 sample = by_stratum[stratum]
                 weighted_correct += population_n * sum(x["correct"] is True for x in sample) / len(sample)
@@ -166,6 +195,7 @@ def main() -> None:
                         sum(x["correct"] is True for x in valid) / len(valid) if valid else None
                     ),
                 }
+            # Save both the balanced-sample score and a population-weighted estimate.
             summary = {
                 "created_at_utc": datetime.now(timezone.utc).isoformat(), "model": alias,
                 "model_file": str(model), "selection": selection_description,

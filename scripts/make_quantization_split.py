@@ -1,5 +1,17 @@
 #!/usr/bin/env python3
-"""Create a label-blind calibration split and held-out evaluation ID manifest."""
+"""Create a reproducible calibration/evaluation split from processed JSONL.
+
+Randomly samples the requested calibration size proportionally across source
+datasets, using a fixed seed. Labels do not affect selection. It writes:
+
+* ``calibration_ids.json`` and ``evaluation_ids.json`` for repeatable pairing;
+* ``calibration_prompts.txt`` containing prompt text only, with labels omitted;
+* ``split_summary.json`` with the split sizes and dataset counts.
+
+Defaults to 1,024 calibration examples and seed 42. The remaining examples are
+reserved for held-out evaluation. Use ``--help`` to change input, size, seed,
+or output directory.
+"""
 
 import argparse
 import json
@@ -9,6 +21,11 @@ from pathlib import Path
 
 
 def proportional_quotas(group_sizes: dict[str, int], total: int) -> dict[str, int]:
+    """Allocate an integer sample size across datasets in proportion to size.
+
+    Floors each exact quota, then assigns leftover examples to the datasets
+    with the largest fractional remainders so the final quotas sum to total.
+    """
     denom = sum(group_sizes.values())
     raw = {k: total * n / denom for k, n in group_sizes.items()}
     quotas = {k: int(v) for k, v in raw.items()}
@@ -19,6 +36,7 @@ def proportional_quotas(group_sizes: dict[str, int], total: int) -> dict[str, in
 
 
 def main() -> None:
+    """Select the split and write its IDs, prompt-only calibration text, and summary."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, default=Path("data/processed/test_set.jsonl"))
     parser.add_argument("--calibration-size", type=int, default=1024)
@@ -26,18 +44,21 @@ def main() -> None:
     parser.add_argument("--out-dir", type=Path, default=Path("data/quantization_split"))
     args = parser.parse_args()
 
+    # Group only by benchmark source; labels are deliberately not consulted.
     rows = [json.loads(line) for line in args.input.read_text(encoding="utf-8").splitlines() if line]
     by_dataset = defaultdict(list)
     for row in rows:
         by_dataset[row["dataset"]].append(row)
     if not 0 < args.calibration_size < len(rows):
         parser.error("calibration size must be between 1 and the dataset size")
+    # Give each dataset a calibration share proportional to its size.
     quotas = proportional_quotas({k: len(v) for k, v in by_dataset.items()}, args.calibration_size)
 
     rng = random.Random(args.seed)
     calibration = []
     for dataset in sorted(by_dataset):
         calibration.extend(rng.sample(by_dataset[dataset], quotas[dataset]))
+    # Reserve every non-calibration ID for the later held-out evaluation.
     cal_ids = {r["id"] for r in calibration}
     evaluation = [r for r in rows if r["id"] not in cal_ids]
     args.out_dir.mkdir(parents=True, exist_ok=True)

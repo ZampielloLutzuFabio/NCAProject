@@ -1,5 +1,18 @@
 #!/usr/bin/env python3
-"""Normalize the SLMs-as-a-Judge test set to JSONL for evaluation."""
+"""Normalize the SLMs-as-a-Judge benchmark for this project.
+
+Reads the source JSON list, validates each record and its binary label, then
+writes one JSONL row per example. Each row contains a stable example ID,
+source provenance, normalized integer label, and the canonical judge prompt.
+Also writes ``test_set_summary.json`` with counts by dataset and label.
+
+Defaults:
+    Input:  data/source/test_set.json
+    Output: data/processed/test_set.jsonl
+
+Run with ``--help`` to override either path. Invalid input aborts the run
+rather than leaving a partial processed dataset.
+"""
 
 import argparse
 import json
@@ -21,6 +34,7 @@ REQUIRED_FIELDS = (
 
 
 def render_prompt(record: dict) -> str:
+    """Build the shared binary-judgment prompt from one source record."""
     return (
         "You are evaluating a candidate Java implementation. Decide whether it "
         "correctly implements the described function. Return exactly 1 if it is "
@@ -33,6 +47,7 @@ def render_prompt(record: dict) -> str:
 
 
 def main() -> None:
+    """Validate, normalize, and summarize the source benchmark."""
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--input", type=Path, default=Path("data/source/test_set.json")
@@ -42,6 +57,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    # Load the original list and reject unexpected top-level formats.
     source = json.loads(args.input.read_text(encoding="utf-8"))
     if not isinstance(source, list):
         raise ValueError("Expected the source JSON to contain a list of records")
@@ -49,6 +65,7 @@ def main() -> None:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     counts = Counter()
     required_failures = []
+    # Validate records before writing; malformed inputs invalidate the output.
     with args.output.open("w", encoding="utf-8", newline="\n") as out:
         for index, item in enumerate(source):
             if not isinstance(item, dict):
@@ -64,6 +81,7 @@ def main() -> None:
                     f"record {index} ({item['implementation_id']}): invalid label {label!r}"
                 )
                 continue
+            # Keep stable IDs and source fields so predictions can be traced back.
             record = {
                 "id": item["implementation_id"],
                 "dataset": item["dataset"],
@@ -85,6 +103,7 @@ def main() -> None:
         args.output.unlink(missing_ok=True)
         raise ValueError("Invalid source data:\n" + "\n".join(required_failures[:20]))
 
+    # Record dataset/label counts alongside the normalized data.
     summary = {
         "source": "https://raw.githubusercontent.com/crupig/llm-trained-as-a-judge-RP/refs/heads/main/SLMs-as-a-judge/data/train_test/test_set.json",
         "record_count": len(source),
