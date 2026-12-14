@@ -118,7 +118,7 @@ scripts/quantize_model.sh models/Mistral-7B-Instruct-v0.3 Mistral-7B-Instruct-v0
 
 ### 5. Evaluate GGUF builds locally
 
-`scripts/run_gguf_evaluation.py` selects the held-out sample once, then launches and stops a local `llama-server` for each model in sequence. It uses greedy decoding (`temperature=0`) and a GBNF constraint that allows only `0` or `1`. Raw responses are retained; summaries include accuracy, parse errors, confusion matrix, per-dataset counts/accuracy, and an accuracy estimate weighted to the full held-out dataset/label distribution.
+`scripts/run_gguf_evaluation.py` selects the held-out sample once, then launches and stops a local `llama-server` for each model in sequence. It uses greedy decoding (`temperature=0`) and a GBNF constraint that allows only `0` or `1`. Raw responses are retained; summaries report F1, precision, and recall. By default it samples 1,000 held-out cases, balanced between reference labels 0 and 1 (500 each). It saves three vertical-bar charts (`f1_comparison.svg`, `precision_comparison.svg`, and `recall_comparison.svg`) in the output directory, updating them as each model finishes.
 
 Small balanced pilot: two examples from each dataset x label group (12 examples total) across the four quantized variants and both F16 baselines:
 
@@ -136,9 +136,7 @@ The completed 300-example balanced pilot used 50 examples per dataset x label gr
 
 Use `--port` if the default local port 8080 is busy. `--include-f16` adds both F16 baselines. To run the full 4,617-example held-out set, use `--limit 0`; save it to a new output directory, for example `--output-dir results/gguf_full`. FP16 inference is slow on the current CPU setup, so estimate runtime before starting the full run.
 
-### OpenRouter status
-
-The evaluator described above currently uses a local `llama-server`; it does not yet call the OpenRouter API. The final project plan is to use OpenRouter for final inference, but the API runner and availability of the exact model/precision variants still need to be confirmed before that workflow can replace the local one.
+The final evaluation will run locally on 1,000 held-out cases, balanced between labels 0 and 1 (500 each). Use `--limit 0` to run all held-out cases, or `--per-stratum N` to sample equally from each dataset x label group.
 
 ## Results to date
 
@@ -165,4 +163,4 @@ The pilot took about 7.8 hours of aggregate inference on the current machine. It
 
 Treat correctness as a binary outcome per task. Compare each quantized build against its own F16 baseline using the same task IDs; report overall and per-dataset results, parse errors, confusion matrices, and uncertainty. The current temperature-0 setup is deterministic, so repeated identical runs add little. A stochastic repeated-run study would require fixed task IDs, varied seeds, and task-clustered analysis.
 
-Remaining work: confirm and implement the OpenRouter workflow, complete the full held-out evaluation, analyze paired disagreements and uncertainty, manually audit a sample of judgments, and write the final report by 16 December 2026.
+Remaining work: run the final 1,000-case local evaluation, analyze paired disagreements and uncertainty, manually audit a sample of judgments, and write the final report by 16 December 2026.
