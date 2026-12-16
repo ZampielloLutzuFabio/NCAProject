@@ -1,0 +1,63 @@
+{
+  "created_at_utc": "2026-11-21T19:35:14.591421+00:00",
+  "model": "qwen3_f16",
+  "model_file": "artifacts/gguf/f16/Qwen3-8B-f16.gguf",
+  "selection": "seeded random sample of 50 per dataset x gold-label stratum",
+  "selection_details": {
+    "examples": 300,
+    "seed": 42,
+    "per_stratum": 50
+  },
+  "seed": 42,
+  "examples": 300,
+  "parsed": 300,
+  "parse_errors": 0,
+  "answer_scoring": "trim outer whitespace; accept only a full response of exactly 0 or 1; all other responses are parse errors",
+  "accuracy_over_all": 0.6833333333333333,
+  "accuracy_over_parsed": 0.6833333333333333,
+  "accuracy_weighted_to_heldout_dataset_and_label_distribution": 0.7556118691791205,
+  "heldout_population_examples": 4617,
+  "confusion_gold_rows_predicted_columns": {
+    "gold_0_pred_0": 127,
+    "gold_0_pred_1": 23,
+    "gold_1_pred_0": 72,
+    "gold_1_pred_1": 78
+  },
+  "by_dataset": {
+    "CoderEval": {
+      "examples": 100,
+      "gold_0": 50,
+      "gold_1": 50,
+      "parsed": 100,
+      "parse_errors": 0,
+      "correct": 66,
+      "accuracy_over_all": 0.66,
+      "accuracy_over_parsed": 0.66
+    },
+    "humaneval-java": {
+      "examples": 100,
+      "gold_0": 50,
+      "gold_1": 50,
+      "parsed": 100,
+      "parse_errors": 0,
+      "correct": 67,
+      "accuracy_over_all": 0.67,
+      "accuracy_over_parsed": 0.67
+    },
+    "mbpp-java": {
+      "examples": 100,
+      "gold_0": 50,
+      "gold_1": 50,
+      "parsed": 100,
+      "parse_errors": 0,
+      "correct": 72,
+      "accuracy_over_all": 0.72,
+      "accuracy_over_parsed": 0.72
+    }
+  },
+  "temperature": 0,
+  "max_tokens": 32,
+  "output_constraint": "root ::= \"0\" | \"1\"",
+  "elapsed_seconds": 11421.04,
+  "predictions_file": "results/gguf_midway300/qwen3_f16.jsonl"
+}

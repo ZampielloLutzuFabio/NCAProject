@@ -1,0 +1,26 @@
+{
+  "created_at_utc": "2026-12-13T12:44:14.962093+00:00",
+  "model": "qwen3_q4",
+  "model_file": "artifacts/gguf/Qwen3-8B/Qwen3-8B-Q4_K_M.gguf",
+  "selection": "seeded random sample balanced by reference label (500 each)",
+  "selection_details": {
+    "examples": 1000,
+    "seed": 42,
+    "per_stratum": null
+  },
+  "seed": 42,
+  "examples": 1000,
+  "f1": 0.7104413347685684,
+  "precision": 0.7692307692307693,
+  "recall": 0.66,
+  "temperature": 0,
+  "max_tokens": 32,
+  "output_constraint": "root ::= \"0\" | \"1\"",
+  "elapsed_seconds": 3717.71,
+  "predictions_file": "results/gguf_final1000/qwen3_q4.jsonl",
+  "chart_files": [
+    "results/gguf_final1000/f1_comparison.svg",
+    "results/gguf_final1000/precision_comparison.svg",
+    "results/gguf_final1000/recall_comparison.svg"
+  ]
+}

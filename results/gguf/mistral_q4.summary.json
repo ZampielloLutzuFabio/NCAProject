@@ -1,0 +1,55 @@
+{
+  "created_at_utc": "2026-11-21T14:24:02.486808+00:00",
+  "model": "mistral_q4",
+  "model_file": "artifacts/gguf/Mistral-7B-Instruct-v0.3/Mistral-7B-Instruct-v0.3-Q4_K_M.gguf",
+  "selection": "fixed held-out IDs; seeded random sample",
+  "seed": 42,
+  "examples": 30,
+  "parsed": 26,
+  "parse_errors": 4,
+  "answer_scoring": "trim outer whitespace; accept only a full response of exactly 0 or 1; all other responses are parse errors",
+  "accuracy_over_all": 0.26666666666666666,
+  "accuracy_over_parsed": 0.3076923076923077,
+  "confusion_gold_rows_predicted_columns": {
+    "gold_0_pred_0": 1,
+    "gold_0_pred_1": 17,
+    "gold_1_pred_0": 1,
+    "gold_1_pred_1": 7
+  },
+  "by_dataset": {
+    "CoderEval": {
+      "examples": 11,
+      "gold_0": 8,
+      "gold_1": 3,
+      "parsed": 11,
+      "parse_errors": 0,
+      "correct": 4,
+      "accuracy_over_all": 0.36363636363636365,
+      "accuracy_over_parsed": 0.36363636363636365
+    },
+    "humaneval-java": {
+      "examples": 11,
+      "gold_0": 9,
+      "gold_1": 2,
+      "parsed": 7,
+      "parse_errors": 4,
+      "correct": 2,
+      "accuracy_over_all": 0.18181818181818182,
+      "accuracy_over_parsed": 0.2857142857142857
+    },
+    "mbpp-java": {
+      "examples": 8,
+      "gold_0": 5,
+      "gold_1": 3,
+      "parsed": 8,
+      "parse_errors": 0,
+      "correct": 2,
+      "accuracy_over_all": 0.25,
+      "accuracy_over_parsed": 0.25
+    }
+  },
+  "temperature": 0,
+  "max_tokens": 32,
+  "elapsed_seconds": 233.04,
+  "predictions_file": "results/gguf/mistral_q4.jsonl"
+}

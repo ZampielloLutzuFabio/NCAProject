@@ -1,0 +1,55 @@
+{
+  "created_at_utc": "2026-11-21T14:17:21.405270+00:00",
+  "model": "qwen3_q4",
+  "model_file": "artifacts/gguf/Qwen3-8B/Qwen3-8B-Q4_K_M.gguf",
+  "selection": "fixed held-out IDs; seeded random sample",
+  "seed": 42,
+  "examples": 30,
+  "parsed": 30,
+  "parse_errors": 0,
+  "answer_scoring": "trim outer whitespace; accept only a full response of exactly 0 or 1; all other responses are parse errors",
+  "accuracy_over_all": 0.7666666666666667,
+  "accuracy_over_parsed": 0.7666666666666667,
+  "confusion_gold_rows_predicted_columns": {
+    "gold_0_pred_0": 20,
+    "gold_0_pred_1": 2,
+    "gold_1_pred_0": 5,
+    "gold_1_pred_1": 3
+  },
+  "by_dataset": {
+    "CoderEval": {
+      "examples": 11,
+      "gold_0": 8,
+      "gold_1": 3,
+      "parsed": 11,
+      "parse_errors": 0,
+      "correct": 9,
+      "accuracy_over_all": 0.8181818181818182,
+      "accuracy_over_parsed": 0.8181818181818182
+    },
+    "humaneval-java": {
+      "examples": 11,
+      "gold_0": 9,
+      "gold_1": 2,
+      "parsed": 11,
+      "parse_errors": 0,
+      "correct": 9,
+      "accuracy_over_all": 0.8181818181818182,
+      "accuracy_over_parsed": 0.8181818181818182
+    },
+    "mbpp-java": {
+      "examples": 8,
+      "gold_0": 5,
+      "gold_1": 3,
+      "parsed": 8,
+      "parse_errors": 0,
+      "correct": 5,
+      "accuracy_over_all": 0.625,
+      "accuracy_over_parsed": 0.625
+    }
+  },
+  "temperature": 0,
+  "max_tokens": 32,
+  "elapsed_seconds": 188.16,
+  "predictions_file": "results/gguf/qwen3_q4.jsonl"
+}

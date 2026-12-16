@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="545" viewBox="0 0 900 545">
+<rect width="100%" height="100%" fill="white"/>
+<text x="24" y="34" font-family="sans-serif" font-size="22" font-weight="bold">Evaluation metrics by model</text>
+<line x1="190.0" y1="62" x2="190.0" y2="520" stroke="#ddd"/>
+<text x="190.0" y="53" text-anchor="middle" font-family="sans-serif" font-size="12">0.0</text>
+<line x1="325.0" y1="62" x2="325.0" y2="520" stroke="#ddd"/>
+<text x="325.0" y="53" text-anchor="middle" font-family="sans-serif" font-size="12">0.2</text>
+<line x1="460.0" y1="62" x2="460.0" y2="520" stroke="#ddd"/>
+<text x="460.0" y="53" text-anchor="middle" font-family="sans-serif" font-size="12">0.4</text>
+<line x1="595.0" y1="62" x2="595.0" y2="520" stroke="#ddd"/>
+<text x="595.0" y="53" text-anchor="middle" font-family="sans-serif" font-size="12">0.6</text>
+<line x1="730.0" y1="62" x2="730.0" y2="520" stroke="#ddd"/>
+<text x="730.0" y="53" text-anchor="middle" font-family="sans-serif" font-size="12">0.8</text>
+<line x1="865.0" y1="62" x2="865.0" y2="520" stroke="#ddd"/>
+<text x="865.0" y="53" text-anchor="middle" font-family="sans-serif" font-size="12">1.0</text>
+<text x="178" y="105" text-anchor="end" font-family="sans-serif" font-size="14">mistral_q2</text>
+<rect x="190" y="70" width="476.5" height="14" fill="#4e79a7"/>
+<text x="672.5" y="82" font-family="sans-serif" font-size="11">0.706</text>
+<rect x="190" y="90" width="368.2" height="14" fill="#f28e2b"/>
+<text x="564.2" y="102" font-family="sans-serif" font-size="11">0.545</text>
+<rect x="190" y="110" width="675.0" height="14" fill="#59a14f"/>
+<text x="871.0" y="122" font-family="sans-serif" font-size="11">1.000</text>
+<text x="178" y="193" text-anchor="end" font-family="sans-serif" font-size="14">mistral_q4</text>
+<rect x="190" y="158" width="476.5" height="14" fill="#4e79a7"/>
+<text x="672.5" y="170" font-family="sans-serif" font-size="11">0.706</text>
+<rect x="190" y="178" width="368.2" height="14" fill="#f28e2b"/>
+<text x="564.2" y="190" font-family="sans-serif" font-size="11">0.545</text>
+<rect x="190" y="198" width="675.0" height="14" fill="#59a14f"/>
+<text x="871.0" y="210" font-family="sans-serif" font-size="11">1.000</text>
+<text x="178" y="281" text-anchor="end" font-family="sans-serif" font-size="14">qwen3_f16</text>
+<rect x="190" y="246" width="405.0" height="14" fill="#4e79a7"/>
+<text x="601.0" y="258" font-family="sans-serif" font-size="11">0.600</text>
+<rect x="190" y="266" width="506.2" height="14" fill="#f28e2b"/>
+<text x="702.2" y="278" font-family="sans-serif" font-size="11">0.750</text>
+<rect x="190" y="286" width="337.5" height="14" fill="#59a14f"/>
+<text x="533.5" y="298" font-family="sans-serif" font-size="11">0.500</text>
+<text x="178" y="369" text-anchor="end" font-family="sans-serif" font-size="14">qwen3_q2</text>
+<rect x="190" y="334" width="405.0" height="14" fill="#4e79a7"/>
+<text x="601.0" y="346" font-family="sans-serif" font-size="11">0.600</text>
+<rect x="190" y="354" width="506.2" height="14" fill="#f28e2b"/>
+<text x="702.2" y="366" font-family="sans-serif" font-size="11">0.750</text>
+<rect x="190" y="374" width="337.5" height="14" fill="#59a14f"/>
+<text x="533.5" y="386" font-family="sans-serif" font-size="11">0.500</text>
+<text x="178" y="457" text-anchor="end" font-family="sans-serif" font-size="14">qwen3_q4</text>
+<rect x="190" y="422" width="490.9" height="14" fill="#4e79a7"/>
+<text x="686.9" y="434" font-family="sans-serif" font-size="11">0.727</text>
+<rect x="190" y="442" width="540.0" height="14" fill="#f28e2b"/>
+<text x="736.0" y="454" font-family="sans-serif" font-size="11">0.800</text>
+<rect x="190" y="462" width="450.0" height="14" fill="#59a14f"/>
+<text x="646.0" y="474" font-family="sans-serif" font-size="11">0.667</text>
+<rect x="24" y="523" width="12" height="12" fill="#4e79a7"/>
+<text x="42" y="533" font-family="sans-serif" font-size="12">F1</text>
+<rect x="154" y="523" width="12" height="12" fill="#f28e2b"/>
+<text x="172" y="533" font-family="sans-serif" font-size="12">Precision</text>
+<rect x="284" y="523" width="12" height="12" fill="#59a14f"/>
+<text x="302" y="533" font-family="sans-serif" font-size="12">Recall</text>
+</svg>

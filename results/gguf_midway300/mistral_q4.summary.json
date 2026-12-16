@@ -1,0 +1,63 @@
+{
+  "created_at_utc": "2026-11-21T16:01:37.042772+00:00",
+  "model": "mistral_q4",
+  "model_file": "artifacts/gguf/Mistral-7B-Instruct-v0.3/Mistral-7B-Instruct-v0.3-Q4_K_M.gguf",
+  "selection": "seeded random sample of 50 per dataset x gold-label stratum",
+  "selection_details": {
+    "examples": 300,
+    "seed": 42,
+    "per_stratum": 50
+  },
+  "seed": 42,
+  "examples": 300,
+  "parsed": 300,
+  "parse_errors": 0,
+  "answer_scoring": "trim outer whitespace; accept only a full response of exactly 0 or 1; all other responses are parse errors",
+  "accuracy_over_all": 0.56,
+  "accuracy_over_parsed": 0.56,
+  "accuracy_weighted_to_heldout_dataset_and_label_distribution": 0.3726185834957765,
+  "heldout_population_examples": 4617,
+  "confusion_gold_rows_predicted_columns": {
+    "gold_0_pred_0": 22,
+    "gold_0_pred_1": 128,
+    "gold_1_pred_0": 4,
+    "gold_1_pred_1": 146
+  },
+  "by_dataset": {
+    "CoderEval": {
+      "examples": 100,
+      "gold_0": 50,
+      "gold_1": 50,
+      "parsed": 100,
+      "parse_errors": 0,
+      "correct": 56,
+      "accuracy_over_all": 0.56,
+      "accuracy_over_parsed": 0.56
+    },
+    "humaneval-java": {
+      "examples": 100,
+      "gold_0": 50,
+      "gold_1": 50,
+      "parsed": 100,
+      "parse_errors": 0,
+      "correct": 62,
+      "accuracy_over_all": 0.62,
+      "accuracy_over_parsed": 0.62
+    },
+    "mbpp-java": {
+      "examples": 100,
+      "gold_0": 50,
+      "gold_1": 50,
+      "parsed": 100,
+      "parse_errors": 0,
+      "correct": 50,
+      "accuracy_over_all": 0.5,
+      "accuracy_over_parsed": 0.5
+    }
+  },
+  "temperature": 0,
+  "max_tokens": 32,
+  "output_constraint": "root ::= \"0\" | \"1\"",
+  "elapsed_seconds": 1447.15,
+  "predictions_file": "results/gguf_midway300/mistral_q4.jsonl"
+}

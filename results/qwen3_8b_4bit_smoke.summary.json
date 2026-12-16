@@ -1,0 +1,38 @@
+{
+  "created_at_utc": "2026-11-15T17:02:25.677715+00:00",
+  "model": "mlx-community/Qwen3-8B-4bit",
+  "model_source": "Converted from Qwen/Qwen3-8B to MLX 4-bit; smoke run, not the FP16 baseline.",
+  "input": "data/processed/test_set.jsonl",
+  "output": "results/qwen3_8b_4bit_smoke.jsonl",
+  "selection": {
+    "method": "stratified random sample by dataset and reference label",
+    "per_stratum": 5,
+    "seed": 42,
+    "examples": 30
+  },
+  "generation": {
+    "enable_thinking": false,
+    "temperature": 0.7,
+    "top_p": 0.8,
+    "max_tokens": 32
+  },
+  "results": {
+    "parsed": 30,
+    "parse_errors": 0,
+    "accuracy_over_all_examples": 0.8333333333333334,
+    "accuracy_over_parsed_examples": 0.8333333333333334,
+    "confusion_matrix_gold_rows_predicted_columns": {
+      "gold_0_pred_0": 13,
+      "gold_0_pred_1": 2,
+      "gold_1_pred_0": 3,
+      "gold_1_pred_1": 12
+    },
+    "examples_per_dataset": {
+      "CoderEval": 10,
+      "humaneval-java": 10,
+      "mbpp-java": 10
+    },
+    "elapsed_seconds": 23.95
+  },
+  "answer_scoring": "Trim outer whitespace; accept only a full response of exactly 0 or 1. Explanations and all other text are parse errors."
+}
