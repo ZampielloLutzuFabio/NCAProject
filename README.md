@@ -1,24 +1,39 @@
 # Does Quantization Affect LLM-as-a-Judge Accuracy for Code Generation?
 
-Neural Code Analysis 2026 project. The experiment studies whether reducing model weight precision changes an LLM's accuracy when judging whether a candidate Java implementation is correct.
+This repository contains the code and benchmark data for a controlled study of how post-training weight quantization affects an LLM's ability to judge whether a Java implementation is correct. The study compares Qwen3-8B and Mistral-7B-Instruct-v0.3 at F16, Q4_K_M, and Q2_K precision. Every configuration receives the same prompts and evaluation examples.
 
-**Team member:** Fabio Fabrizio Zampiello Lutzu  
-**Models:** Qwen3-8B and Mistral-7B-Instruct-v0.3  
+The final evaluation uses a seeded, label-balanced sample of 1,000 held-out examples (500 correct and 500 incorrect) from MBPP-Java, HumanEval-Java, and CoderEval. Inference is local through llama.cpp, with greedy decoding and a grammar that restricts each answer to `0` or `1`. The analysis reports positive-class F1, precision, recall, paired bootstrap confidence intervals, paired F1 permutation tests, and Holm-adjusted p-values.
 
-## Project and evaluation overview
+## Contents
 
-The benchmark contains 5,641 Java examples from MBPP-Java (2,501), HumanEval-Java (1,625), and CoderEval (1,515). Its labels are `0` for incorrect code and `1` for correct code. Overall there are 4,004 label-0 examples and 1,637 label-1 examples.
+| Path | Purpose |
+|---|---|
+| `data/source/test_set.json` | Source benchmark records used by the study. |
+| `data/processed/` | Normalized JSONL benchmark and its dataset/label summary. |
+| `data/quantization_split/` | Calibration and held-out IDs, label-free calibration prompts, split summary, and quantization manifest. |
+| `scripts/prepare_test_set.py` | Validate and normalize the source benchmark. |
+| `scripts/make_quantization_split.py` | Create the label-blind calibration and held-out split. |
+| `scripts/render_calibration_prompts.py` | Render calibration prompts in each model's chat format. |
+| `scripts/quantize_model.sh` | Convert a model to F16 GGUF, compute an importance matrix, and create Q4_K_M and Q2_K GGUF files. |
+| `scripts/run_gguf_evaluation.py` | Run local, paired inference and save predictions, summaries, and metric charts. |
+| `scripts/analyze_paired_uncertainty.py` | Compare each quantized model with its F16 baseline and estimate uncertainty. |
 
-The study compares each model's F16 baseline with Q4\_K\_M and Q2\_K versions. The evaluator gives every configuration the same prompt and held-out task IDs. Each response must be exactly `0` or `1`; correctness is scored against the benchmark label, and unexpected responses count as parse errors and as incorrect in overall accuracy.
+Model checkpoints, generated GGUF files, the llama.cpp checkout, and evaluation outputs are large local artifacts and are excluded from Git. The commands below recreate them. The source benchmark is included in the repository.
 
-The split reserves 1,024 label-blind examples as a calibration pool and 4,617 examples for held-out evaluation. The calibration pool was sampled proportionally across datasets using seed 42; the labels were not used in selection or supplied to the quantizer. Because local CPU matrix generation was slow, the initial importance matrix used 16 chunks of 2,048 tokens from the rendered calibration prompts, rather than all calibration text.
+## Requirements
 
-## Setup on a new machine
+The documented setup targets macOS and uses Homebrew, `uv`, and a local CPU inference workflow. You will need several gigabytes of storage per checkpoint and GGUF file; model downloads and conversion require additional free space. Inference is CPU-only in the supplied runner and can take many hours per configuration.
 
-The large model checkpoints, GGUF artifacts, llama.cpp source, and results are excluded from Git. A fresh checkout therefore needs those local assets before it can reproduce model conversion or inference. The commands below assume macOS, Homebrew, and `uv`.
+Install the tools:
 
 ```sh
 brew install llama.cpp
+brew install uv
+```
+
+Create the Python environment and clone the llama.cpp revision used by this project:
+
+```sh
 uv venv .venv
 git clone https://github.com/ggml-org/llama.cpp.git tools/llama.cpp-src
 git -C tools/llama.cpp-src checkout b1b770d90d94cad9e9ea5b993bdbc383a522fb28
@@ -26,9 +41,25 @@ uv pip install --python .venv/bin/python \
   -r tools/llama.cpp-src/requirements/requirements-convert_hf_to_gguf.txt
 ```
 
-Download the pinned model revisions with Hugging Face's `hf` CLI (the files are several gigabytes each):
+The converter dependencies provide the `hf` download command and the Transformers tokenizer used to render Qwen calibration prompts. If your environment does not expose `hf` after installing the requirements, install Hugging Face Hub into the project environment:
 
 ```sh
+uv pip install --python .venv/bin/python huggingface_hub transformers sentencepiece
+```
+
+## Download the pinned model checkpoints
+
+The study used these fixed Hugging Face revisions:
+
+| Model | Repository | Revision |
+|---|---|---|
+| Qwen3-8B | `Qwen/Qwen3-8B` | `b968826d9c46dd6066d109eabc6255188de91218` |
+| Mistral-7B-Instruct-v0.3 | `mistralai/Mistral-7B-Instruct-v0.3` | `c170c708c41dac9275d15a8fff4eca08d52bab71` |
+
+Download them to the paths expected by the scripts:
+
+```sh
+mkdir -p models
 ./.venv/bin/hf download Qwen/Qwen3-8B \
   --revision b968826d9c46dd6066d109eabc6255188de91218 \
   --local-dir models/Qwen3-8B
@@ -38,61 +69,21 @@ Download the pinned model revisions with Hugging Face's `hf` CLI (the files are 
   --local-dir models/Mistral-7B-Instruct-v0.3
 ```
 
-The local llama.cpp binaries should match the pinned source revision for exact reproduction. The current quantization and evaluation scripts call the Homebrew-installed `llama-imatrix`, `llama-quantize`, and `llama-server` binaries; check their version/commit before running on another machine.
+If Hugging Face requires authentication to download a checkpoint, authenticate with `./.venv/bin/hf auth login` and retry. Keep the downloaded model directories at the paths shown above, or adjust the commands and script arguments consistently.
 
-## Models and quantization
+## Recreate the data preparation and calibration split
 
-The checkpoints are pinned to these Hugging Face revisions:
-
-| Model | Hugging Face ID | Revision |
-|---|---|---|
-| Qwen3-8B | `Qwen/Qwen3-8B` | `b968826d9c46dd6066d109eabc6255188de91218` |
-| Mistral-7B-Instruct-v0.3 | `mistralai/Mistral-7B-Instruct-v0.3` | `c170c708c41dac9275d15a8fff4eca08d52bab71` |
-
-Both models were converted to F16 GGUF with the same pinned llama.cpp source revision (`b1b770d90d94cad9e9ea5b993bdbc383a522fb28`). Each model's Q4\_K\_M and Q2\_K variants were quantized directly from its F16 GGUF using the same llama.cpp quantizer. Q2\_K is a 2-bit-class format; the quantizer reports average sizes of 3.20 bits per weight for Qwen and 3.00 for Mistral because tensor types are mixed.
-
-The complete revisions, settings, matrix counts, and quantizer size reports are in [`data/quantization_split/quantization_run_manifest.json`](data/quantization_split/quantization_run_manifest.json). Model checkpoints and GGUF files are local, large artifacts excluded from Git.
-
-## Directory guide
-
-| Path | Contents |
-|---|---|
-| `data/source/` | Original downloaded benchmark JSON. |
-| `data/processed/` | Normalized JSONL benchmark and dataset/label summary. |
-| `data/quantization_split/` | Calibration/evaluation IDs, prompt-only calibration text, split counts, and quantization manifest. |
-| `scripts/` | Data preparation, split creation, calibration prompt rendering, model quantization, and GGUF evaluation code. |
-| `models/` | Downloaded Hugging Face checkpoints, pinned to the revisions above; ignored by Git. |
-| `artifacts/gguf/` | F16 GGUFs, importance matrices, Q4\_K\_M and Q2\_K GGUFs; ignored by Git. |
-| `tools/llama.cpp-src/` | Pinned llama.cpp source used by the Hugging Face-to-GGUF converter; ignored by Git. |
-| `results/` | Raw per-example predictions and summaries; ignored by Git. |
-
-## Scripts and how to use them
-
-Run commands from the project root.
-
-### 1. Prepare the benchmark
-
-`scripts/prepare_test_set.py` validates source records and binary labels, creates stable IDs and canonical prompts, writes normalized JSONL, and saves a dataset/label summary.
+Run commands from the repository root. Normalize the included benchmark and create the deterministic split:
 
 ```sh
 ./.venv/bin/python scripts/prepare_test_set.py
+./.venv/bin/python scripts/make_quantization_split.py \
+  --calibration-size 1024 --seed 42
 ```
 
-Defaults are `data/source/test_set.json` to `data/processed/test_set.jsonl`.
+The split selects calibration examples proportionally by dataset, without using their labels. It reserves 1,024 calibration examples and 4,617 held-out examples. The calibration labels are not supplied to the quantizer. The saved IDs are used to keep calibration and evaluation membership fixed.
 
-### 2. Create or regenerate the calibration split
-
-`scripts/make_quantization_split.py` samples calibration IDs proportionally by dataset, without consulting labels. It writes calibration IDs, held-out evaluation IDs, a prompt-only calibration text file, and a split summary.
-
-```sh
-./.venv/bin/python scripts/make_quantization_split.py --calibration-size 1024 --seed 42
-```
-
-This regenerates files in `data/quantization_split/`; preserve the saved IDs once an experiment has started so every configuration stays paired on the same examples.
-
-### 3. Render calibration prompts
-
-`scripts/render_calibration_prompts.py` selects the fixed calibration IDs and wraps their prompts in each model's chat format. Labels are omitted.
+Render the calibration prompts in each model's format:
 
 ```sh
 ./.venv/bin/python scripts/render_calibration_prompts.py \
@@ -104,63 +95,65 @@ This regenerates files in `data/quantization_split/`; preserve the saved IDs onc
   --output artifacts/gguf/calibration/mistral_prompts.txt
 ```
 
-### 4. Convert and quantize a model
+The initial study calibration used 16 chunks of 2,048 tokens for each model because of local CPU runtime constraints. This is the default in the quantization script; the `CALIBRATION_CHUNKS` environment variable can change the chunk count, but changing it creates different quantized model files and will not exactly reproduce the reported experiment.
 
-`scripts/quantize_model.sh` converts one Hugging Face checkpoint to F16 GGUF, computes its importance matrix from rendered calibration prompts, and creates Q4\_K\_M and Q2\_K files directly from that F16 source. It uses the local llama.cpp source and Homebrew `llama-imatrix`/`llama-quantize` binaries. CPU matrix generation defaults to 16 chunks; set `CALIBRATION_CHUNKS` to change this.
+## Convert and quantize the models
+
+For each model, the script converts the pinned Hugging Face checkpoint to F16 GGUF, calculates an importance matrix from the label-free rendered prompts, and creates Q4_K_M and Q2_K directly from that F16 file. Run:
 
 ```sh
 scripts/quantize_model.sh models/Qwen3-8B Qwen3-8B \
   artifacts/gguf/calibration/qwen3_prompts.txt
 
-scripts/quantize_model.sh models/Mistral-7B-Instruct-v0.3 Mistral-7B-Instruct-v0.3 \
+scripts/quantize_model.sh models/Mistral-7B-Instruct-v0.3 \
+  Mistral-7B-Instruct-v0.3 \
   artifacts/gguf/calibration/mistral_prompts.txt
 ```
 
-### 5. Evaluate GGUF builds locally
+The script uses `llama-imatrix` and `llama-quantize` from the Homebrew llama.cpp installation and the converter from the pinned source checkout. The quantized files are written under `artifacts/gguf/`; F16 files are under `artifacts/gguf/f16/`. The reported Q2_K files average about 3.0–3.2 bits per weight because the format mixes tensor types.
 
-`scripts/run_gguf_evaluation.py` selects the held-out sample once, then launches and stops a local `llama-server` for each model in sequence. It uses greedy decoding (`temperature=0`) and a GBNF constraint that allows only `0` or `1`. Raw responses are retained; summaries report F1, precision, and recall. By default it samples 1,000 held-out cases, balanced between reference labels 0 and 1 (500 each). It saves three vertical-bar charts (`f1_comparison.svg`, `precision_comparison.svg`, and `recall_comparison.svg`) in the output directory, updating them as each model finishes.
+## Run the final 1,000-example evaluation
 
-Small balanced pilot: two examples from each dataset x label group (12 examples total) across the four quantized variants and both F16 baselines:
-
-```sh
-./.venv/bin/python scripts/run_gguf_evaluation.py \
-  --per-stratum 2 --include-f16 --output-dir results/gguf_pilot12
-```
-
-The completed 300-example balanced pilot used 50 examples per dataset x label group:
+The evaluation script starts a local `llama-server` for one model at a time, uses CPU inference, and stops the server before starting the next model. Run all four quantized versions and both F16 baselines on the same seeded label-balanced sample:
 
 ```sh
 ./.venv/bin/python scripts/run_gguf_evaluation.py \
-  --per-stratum 50 --include-f16 --output-dir results/gguf_midway300 --port 8081
+  --include-f16 \
+  --limit 1000 \
+  --seed 42 \
+  --output-dir results/gguf_final1000 \
+  --server "$(brew --prefix llama.cpp)/bin/llama-server"
 ```
 
-Use `--port` if the default local port 8080 is busy. `--include-f16` adds both F16 baselines. To run the full 4,617-example held-out set, use `--limit 0`; save it to a new output directory, for example `--output-dir results/gguf_full`. FP16 inference is slow on the current CPU setup, so estimate runtime before starting the full run.
+The run produces one JSONL prediction file and one summary JSON file per model configuration. It also produces SVG comparison charts for F1, precision, and recall. The script runs configurations sequentially and defaults to six CPU threads, a 4,096-token context, and at most 32 generated tokens. F16 inference is substantially slower than quantized inference; allow many hours for the complete six-configuration run.
 
-The final evaluation will run locally on 1,000 held-out cases, balanced between labels 0 and 1 (500 each). Use `--limit 0` to run all held-out cases, or `--per-stratum N` to sample equally from each dataset x label group.
+The `--limit 1000` sample contains 500 examples from each reference-label class and is selected from the held-out IDs using seed 42. This is label-balanced, not balanced across datasets. To evaluate the full 4,617-example held-out split instead, use `--limit 0` and write to a separate output directory:
 
-## Results to date
+```sh
+./.venv/bin/python scripts/run_gguf_evaluation.py \
+  --include-f16 --limit 0 --seed 42 \
+  --output-dir results/gguf_full \
+  --server "$(brew --prefix llama.cpp)/bin/llama-server"
+```
 
-### Initial historical MLX smoke test
+For a small pilot balanced across each dataset-by-label group, use `--per-stratum N`; for example, `--per-stratum 50` evaluates 300 examples total. Do not pass `--limit` together with `--per-stratum`.
 
-The early Qwen3-8B MLX 4-bit smoke test used 30 examples balanced across dataset and label groups. It achieved 25/30 (83.3%) with no parse errors. It is retained in `results/qwen3_8b_4bit_smoke.*` for historical reference, not as an F16 baseline or part of the shared llama.cpp comparison.
+## Analyze paired uncertainty
 
-### Current 300-example constrained pilot
+After all six prediction files have been created, run:
 
-All six configurations were run on the same 300 held-out examples with zero parse errors. The sample is intentionally balanced, so the balanced accuracy is an average over equally represented dataset/label groups. The weighted estimate adjusts to the actual held-out group proportions.
+```sh
+./.venv/bin/python scripts/analyze_paired_uncertainty.py \
+  --input-dir results/gguf_final1000 \
+  --bootstrap 10000 \
+  --permutations 10000 \
+  --seed 42
+```
 
-| Model | Balanced accuracy | Weighted held-out estimate |
-|---|---:|---:|
-| Qwen3-8B F16 | 68.3% | 75.6% |
-| Qwen3-8B Q4\_K\_M | 68.0% | 74.4% |
-| Qwen3-8B Q2\_K | 60.0% | 70.5% |
-| Mistral-7B-Instruct-v0.3 F16 | 57.3% | 39.3% |
-| Mistral-7B-Instruct-v0.3 Q4\_K\_M | 56.0% | 37.3% |
-| Mistral-7B-Instruct-v0.3 Q2\_K | 52.3% | 32.4% |
+The script requires matching task IDs in every quantized/F16 pair. It reports changes as quantized minus F16 for positive-class F1, precision, and recall. Bootstrap resampling preserves both the task pairing and the 500/500 label balance and gives 95% confidence intervals. Paired permutation tests assess F1 differences; Holm correction adjusts the four F1 p-values. Results are saved to `results/gguf_final1000/paired_uncertainty.json`.
 
-The pilot took about 7.8 hours of aggregate inference on the current machine. It is preliminary: 50 examples per stratum are not enough to establish statistical significance. The full per-example outputs and summaries are under `results/gguf_midway300/`; 12-example constrained pilot results are under `results/gguf_pilot12/`. Unconstrained exploratory runs are under `results/gguf/` and should not be compared directly with constrained runs.
+## Output and reproducibility notes
 
-## Analysis and next steps
+Generated model files, predictions, summaries, charts, and uncertainty results are local and ignored by Git. Preserve the same data split, model revisions, prompt format, quantization settings, inference parameters, and sampled task IDs when comparing runs. The included manifest records the model revisions, llama.cpp revision, quantization formats, and calibration settings used for the reported experiment.
 
-Treat correctness as a binary outcome per task. Compare each quantized build against its own F16 baseline using the same task IDs; report overall and per-dataset results, parse errors, confusion matrices, and uncertainty. The current temperature-0 setup is deterministic, so repeated identical runs add little. A stochastic repeated-run study would require fixed task IDs, varied seeds, and task-clustered analysis.
-
-Remaining work: run the final 1,000-case local evaluation, analyze paired disagreements and uncertainty, manually audit a sample of judgments, and write the final report by 16 December 2026.
+The final experiment used a label-balanced 1,000-example subset, two models, three precision configurations, and Java benchmarks. Results should not be assumed to generalize to other models, programming languages, label distributions, or hardware. The paired analysis tests each quantized configuration against its own F16 baseline; it does not perform a separate interaction test comparing quantization effects across models or levels.
