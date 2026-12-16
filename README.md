@@ -9,8 +9,8 @@ The final evaluation uses a seeded, label-balanced sample of 1,000 held-out exam
 | Path | Purpose |
 |---|---|
 | `data/source/test_set.json` | Source benchmark records used by the study. |
-| `data/processed/` | Normalized JSONL benchmark and its dataset/label summary. |
-| `data/quantization_split/` | Calibration and held-out IDs, label-free calibration prompts, split summary, and quantization manifest. |
+| `data/processed/` | Generated normalized JSONL benchmark and its dataset/label summary; recreated during setup. |
+| `data/quantization_split/` | Generated calibration/evaluation IDs, label-free calibration prompts, and split summary; recreated during setup. |
 | `scripts/prepare_test_set.py` | Validate and normalize the source benchmark. |
 | `scripts/make_quantization_split.py` | Create the label-blind calibration and held-out split. |
 | `scripts/render_calibration_prompts.py` | Render calibration prompts in each model's chat format. |
@@ -18,7 +18,7 @@ The final evaluation uses a seeded, label-balanced sample of 1,000 held-out exam
 | `scripts/run_gguf_evaluation.py` | Run local, paired inference and save predictions, summaries, and metric charts. |
 | `scripts/analyze_paired_uncertainty.py` | Compare each quantized model with its F16 baseline and estimate uncertainty. |
 
-Model checkpoints, generated GGUF files, the llama.cpp checkout, and evaluation outputs are large local artifacts and are excluded from Git. The commands below recreate them. The source benchmark is included in the repository.
+Only the original benchmark file under `data/source/` is tracked in Git. Processed benchmark files, split files, model checkpoints, generated GGUF files, the llama.cpp checkout, and evaluation outputs are local artifacts and are excluded from Git. The commands below recreate the generated files. The source benchmark is included in the repository.
 
 ## Requirements
 
@@ -154,6 +154,6 @@ The script requires matching task IDs in every quantized/F16 pair. It reports ch
 
 ## Output and reproducibility notes
 
-Generated model files, predictions, summaries, charts, and uncertainty results are local and ignored by Git. Preserve the same data split, model revisions, prompt format, quantization settings, inference parameters, and sampled task IDs when comparing runs. The included manifest records the model revisions, llama.cpp revision, quantization formats, and calibration settings used for the reported experiment.
+Generated model files, processed data, split manifests, predictions, summaries, charts, and uncertainty results are local and ignored by Git. Preserve the same data split, model revisions, prompt format, quantization settings, inference parameters, and sampled task IDs when comparing runs. The model revisions, llama.cpp revision, quantization formats, and calibration settings used for the reported experiment are documented above.
 
 The final experiment used a label-balanced 1,000-example subset, two models, three precision configurations, and Java benchmarks. Results should not be assumed to generalize to other models, programming languages, label distributions, or hardware. The paired analysis tests each quantized configuration against its own F16 baseline; it does not perform a separate interaction test comparing quantization effects across models or levels.
